@@ -88,6 +88,11 @@ public class UserDetailsImpl implements UserDetails {
         return Objects.equals(id, user.id);
     }
 
+    @Override
+    public int hashCode() {
+        return Objects.hash(id);
+    }
+
     // Builder 패턴을 사용한 UserDetailsImpl 생성 메서드
     public static UserDetailsImpl build(Long id, String username, String password, List<String> roles) {
         List<GrantedAuthority> authorities = roles.stream()
