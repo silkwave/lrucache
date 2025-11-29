@@ -1,0 +1,183 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>LRU Cache Tester</title>
+    <style>
+        body { font-family: sans-serif; margin: 2em; }
+        .container { max-width: 600px; margin: auto; }
+        .form-group { margin-bottom: 1em; }
+        label { display: block; margin-bottom: 0.5em; }
+        input { width: 100%; padding: 0.5em; box-sizing: border-box; }
+        button { padding: 0.5em 1em; margin-right: 0.5em; }
+        #result { background-color: #f0f0f0; padding: 1em; white-space: pre-wrap; word-wrap: break-word; }
+        #jwtToken { word-break: break-all; background-color: #e6ffe6; padding: 0.5em; border: 1px solid #c6ffc6; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>LRU Cache Tester</h1>
+
+        <div class="form-group">
+            <h2>Login</h2>
+            <label for="username">Username:</label>
+            <input type="text" id="username" value="user">
+            <label for="password">Password:</label>
+            <input type="password" id="password" value="password">
+            <button id="loginBtn">Login</button>
+            <button id="logoutBtn">Logout</button>
+            <p>JWT Token:</p>
+            <pre id="jwtToken"></pre>
+        </div>
+
+        <div class="form-group">
+            <h2>Put Value</h2>
+            <label for="putKey">Key:</label>
+            <input type="text" id="putKey">
+            <label for="putValue">Value:</label>
+            <input type="text" id="putValue">
+            <button id="putBtn">Put</button>
+        </div>
+
+        <div class="form-group">
+            <h2>Get Value</h2>
+            <label for="getKey">Key:</label>
+            <input type="text" id="getKey">
+            <button id="getBtn">Get</button>
+        </div>
+
+        <div class="form-group">
+            <h2>Get All</h2>
+            <button id="getAllBtn">Get All Entries</button>
+        </div>
+
+        <h2>Result</h2>
+        <pre id="result"></pre>
+    </div>
+
+    <script>
+        const usernameEl = document.getElementById('username');
+        const passwordEl = document.getElementById('password');
+        const loginBtn = document.getElementById('loginBtn');
+        const logoutBtn = document.getElementById('logoutBtn');
+        const jwtTokenEl = document.getElementById('jwtToken');
+
+        const putBtn = document.getElementById('putBtn');
+        const getBtn = document.getElementById('getBtn');
+        const getAllBtn = document.getElementById('getAllBtn');
+        const resultEl = document.getElementById('result');
+
+        let jwtToken = localStorage.getItem('jwtToken') || '';
+        if (jwtToken) {
+            jwtTokenEl.textContent = jwtToken;
+        }
+
+        function getAuthHeaders() {
+            if (jwtToken) {
+                return {
+                    'Content-Type': 'application/json',
+                    'Authorization': `Bearer ${jwtToken}`
+                };
+            }
+            return {
+                'Content-Type': 'application/json'
+            };
+        }
+
+        loginBtn.addEventListener('click', () => {
+            const username = usernameEl.value;
+            const password = passwordEl.value;
+
+            fetch('/api/auth/signin', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({ username, password })
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.token) {
+                    jwtToken = data.token;
+                    localStorage.setItem('jwtToken', jwtToken);
+                    jwtTokenEl.textContent = jwtToken;
+                    resultEl.textContent = 'Login successful!';
+                } else {
+                    resultEl.textContent = 'Login failed.';
+                }
+            })
+            .catch(error => {
+                resultEl.textContent = `Error during login: ${error}`;
+            });
+        });
+
+        logoutBtn.addEventListener('click', () => {
+            jwtToken = '';
+            localStorage.removeItem('jwtToken');
+            jwtTokenEl.textContent = 'No token';
+            resultEl.textContent = 'Logged out successfully!';
+        });
+
+        putBtn.addEventListener('click', () => {
+            const key = document.getElementById('putKey').value;
+            const value = document.getElementById('putValue').value;
+            if (!key || !value) {
+                alert('Please provide both key and value.');
+                return;
+            }
+            fetch(`/api/cache/${key}`, {
+                method: 'POST',
+                headers: getAuthHeaders(),
+                body: JSON.stringify(value)
+            })
+            .then(response => {
+                if (response.ok) {
+                    resultEl.textContent = `Value for key '${key}' was put successfully.`;
+                    getAllEntries();
+                } else {
+                    response.text().then(text => {
+                        resultEl.textContent = `Error: ${text}`;
+                    });
+                }
+            })
+            .catch(error => {
+                resultEl.textContent = `Error: ${error}`;
+            });
+        });
+
+        getBtn.addEventListener('click', () => {
+            const key = document.getElementById('getKey').value;
+            if (!key) {
+                alert('Please provide a key.');
+                return;
+            }
+            fetch(`/api/cache/${key}`, {
+                headers: getAuthHeaders()
+            })
+            .then(response => response.json())
+            .then(data => {
+                resultEl.textContent = JSON.stringify(data, null, 2);
+            })
+            .catch(error => {
+                resultEl.textContent = `Error: ${error}`;
+            });
+        });
+
+        getAllBtn.addEventListener('click', getAllEntries);
+
+        function getAllEntries() {
+            fetch('/api/cache', {
+                headers: getAuthHeaders()
+            })
+            .then(response => response.json())
+            .then(data => {
+                resultEl.textContent = JSON.stringify(data, null, 2);
+            })
+            .catch(error => {
+                resultEl.textContent = `Error: ${error}`;
+            });
+        }
+    </script>
+</body>
+</html>
